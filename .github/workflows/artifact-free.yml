@@ -1,0 +1,29 @@
+name: Artifact-free CI smoke test
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/artifact-free.yml']
+permissions: {}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Synthetic Linux and Docker checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "COMMIT_SHA=$GITHUB_SHA"
+          test "$(uname -s)" = Linux
+          echo "LINUX=PASS"
+          docker version --format '{{.Server.Version}}'
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"; docker image rm mwp-ci-spike:smoke >/dev/null 2>&1 || true' EXIT
+          printf 'synthetic smoke test\n' > "$work/probe.txt"
+          printf 'FROM scratch\nCOPY probe.txt /probe.txt\n' > "$work/Dockerfile"
+          docker build --network=none --tag mwp-ci-spike:smoke "$work"
+          docker image inspect mwp-ci-spike:smoke --format '{{.Id}}'
+          echo "DOCKER_BUILD=PASS"
+          echo "UPLOAD_ARTIFACT=NOT_CONFIGURED"
+          echo "CACHE_UPLOAD=NOT_CONFIGURED"
+          echo "CI_SMOKE=PASS"
